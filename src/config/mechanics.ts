@@ -1,0 +1,73 @@
+import type { MechanicId, MechanicSpec } from './types';
+
+export const MECHANICS: Record<MechanicId, MechanicSpec> = {
+  magnetic_boots: {
+    id: 'magnetic_boots',
+    name: 'Magnetic Rebar Boots',
+    shortName: 'Mag Boots',
+    description: 'Much wider pickup radius for gold, hearts, and unearthed gear.',
+    accentColor: 0xfacc15,
+    hexColor: '#facc15',
+    shopPrice: 50,
+    icon: '🧲',
+  },
+  structural_sense: {
+    id: 'structural_sense',
+    name: 'Structural Sense',
+    shortName: 'Radar',
+    description: 'Directional arrows pointing toward the 2013 white Mazda CX-5 and unearthed merchants.',
+    accentColor: 0x38bdf8,
+    hexColor: '#38bdf8',
+    shopPrice: 55,
+    icon: '📡',
+  },
+  vibration_dampeners: {
+    id: 'vibration_dampeners',
+    name: 'Vibration Dampeners',
+    shortName: 'Dampeners',
+    description: 'Full movement speed while jackhammering and reduced goblin knockback.',
+    accentColor: 0x22c55e,
+    hexColor: '#22c55e',
+    shopPrice: 55,
+    icon: '🦺',
+  },
+  spall_ricochet: {
+    id: 'spall_ricochet',
+    name: 'Spall Ricochet',
+    shortName: 'Spall',
+    description: 'Breaking rubble blasts concrete shards that damage nearby goblins and crack adjacent tiles.',
+    accentColor: 0xfb923c,
+    hexColor: '#fb923c',
+    shopPrice: 65,
+    icon: '💥',
+  },
+  salvage_rig: {
+    id: 'salvage_rig',
+    name: 'Salvage Rig',
+    shortName: 'Salvage',
+    description: 'Freed cars drop extra gold, bonus loot chances, and leave a clear sprint lane.',
+    accentColor: 0xfbbf24,
+    hexColor: '#fbbf24',
+    shopPrice: 60,
+    icon: '🧰',
+  },
+  steel_toe_dash: {
+    id: 'steel_toe_dash',
+    name: 'Steel-Toe Dash',
+    shortName: 'Dash',
+    description: 'Short burst dodge roll (Shift / Dash button) that smashes straight through cracked rubble.',
+    accentColor: 0xe879f9,
+    hexColor: '#e879f9',
+    shopPrice: 70,
+    icon: '🥾',
+  },
+};
+
+export const MECHANIC_IDS: MechanicId[] = [
+  'magnetic_boots',
+  'structural_sense',
+  'vibration_dampeners',
+  'spall_ricochet',
+  'salvage_rig',
+  'steel_toe_dash',
+];
