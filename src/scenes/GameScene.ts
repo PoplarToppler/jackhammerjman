@@ -71,6 +71,7 @@ interface NpcEntry {
   x: number;
   y: number;
   rescued?: boolean;
+  visited?: boolean;
   merchant?: MerchantState;
   container: Phaser.GameObjects.Container;
   bobPhase: number;
@@ -619,6 +620,7 @@ export class GameScene extends Phaser.Scene {
       x,
       y,
       rescued: false,
+      visited: false,
       merchant: kind === 'merchant' ? createMerchantState(gameState) : undefined,
       container: c,
       bobPhase: Math.random() * Math.PI * 2,
@@ -1103,7 +1105,7 @@ export class GameScene extends Phaser.Scene {
 
     if (showFullRadar) {
       for (const npc of this.npcs) {
-        if (npc.kind === 'merchant') {
+        if (npc.kind === 'merchant' && !npc.visited) {
           targets.push({ x: npc.x, y: npc.y, color: COLORS.merchantPurple });
         }
       }
@@ -1442,6 +1444,10 @@ export class GameScene extends Phaser.Scene {
 
     if (input.interactPressed) {
       if (this.nearMerchant) {
+        const visitedNpc = this.npcs.find(
+          (npc) => npc.kind === 'merchant' && npc.merchant === this.nearMerchant,
+        );
+        if (visitedNpc) visitedNpc.visited = true;
         this.activeMerchant = this.nearMerchant;
         eventBus.emit('ui:open-merchant', {
           ...this.nearMerchant,
