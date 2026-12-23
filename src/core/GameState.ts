@@ -1,4 +1,8 @@
-import { COLLAPSE_DAMAGE_ENABLED_FROM_LEVEL, PLAYER_START_HEARTS } from '../config/constants';
+import {
+  COLLAPSE_DAMAGE_ENABLED_FROM_LEVEL,
+  PLAYER_MAX_HEARTS,
+  PLAYER_START_HEARTS,
+} from '../config/constants';
 import { JACKHAMMERS } from '../config/jackhammers';
 import { MECHANICS } from '../config/mechanics';
 import type {
@@ -157,10 +161,17 @@ export class GameState {
     return true;
   }
 
-  grantExtraHeart(): void {
+  grantExtraHeart(): 'max_up' | 'healed' | 'full' {
+    if (this.maxHearts >= PLAYER_MAX_HEARTS) {
+      if (this.hearts >= this.maxHearts) return 'full';
+      this.hearts = Math.min(this.maxHearts, this.hearts + 1);
+      this.emitChange();
+      return 'healed';
+    }
     this.maxHearts += 1;
     this.hearts = Math.min(this.maxHearts, this.hearts + 1);
     this.emitChange();
+    return 'max_up';
   }
 
   healHeart(amount = 1): void {

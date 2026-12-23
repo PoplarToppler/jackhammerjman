@@ -14,6 +14,7 @@ export const PILLAR_OFFSET = 4;
 
 // Player baseline
 export const PLAYER_START_HEARTS = 5;
+export const PLAYER_MAX_HEARTS = 20;
 export const PLAYER_BASE_SPEED = 215; // px/sec
 export const PLAYER_RADIUS = 14;
 export const PLAYER_INVULN_MS = 950;
@@ -29,6 +30,9 @@ export const PLAYER_INTERACT_RADIUS = 88;
 export const COLLAPSE_TELEGRAPH_MS = 1650;
 export const COLLAPSE_MIN_PLAYER_DIST_TILES = 3; // Never spawns directly on player
 export const COLLAPSE_MAX_PLAYER_DIST_TILES = 11;
+export const COLLAPSE_MAX_PIECE_TILES = 12;
+export const COLLAPSE_PIECE_GROW_CHANCE = 0.25;
+export const COLLAPSE_PIECE_EXTEND_CHANCE = 0.6;
 export const COLLAPSE_BASE_INTERVAL_MS = 3100;
 export const COLLAPSE_MIN_INTERVAL_MS = 1150;
 export const COLLAPSE_DAMAGE_ENABLED_FROM_LEVEL = 99; // Hook: lower this later to enable dodgeable impacts!
@@ -58,7 +62,7 @@ export const COLORS = {
   rubbleMid: 0x767f89,
   rubbleLight: 0x9aa3ad,
   rubbleRebar: 0xb4532a,
-  cx5White: 0xf4f6f9,
+  cx5Silver: 0xc7ced6,
   cx5Glass: 0x2c3f52,
   stairsGreen: 0x22c55e,
   stairsLocked: 0x64748b,

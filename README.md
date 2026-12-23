@@ -1,6 +1,6 @@
 # Jackhammer J'Man
 
-A top-down 2D rogue-lite web game built with **Vite + TypeScript + Phaser 3** and a lightweight HTML/CSS overlay. Fight off Garage Goblins, dig through collapsing parking garage floors, unearth trapped people and merchants, rescue the **2013 white Mazda CX-5**, and descend deeper down the infinite deck!
+A top-down 2D rogue-lite web game built with **Vite + TypeScript + Phaser 3** and a lightweight HTML/CSS overlay. Fight off Garage Goblins, dig through collapsing parking garage floors, unearth trapped people and merchants, rescue the **2013 silver Mazda CX-5**, and descend deeper down the infinite deck!
 
 **Live (GitHub Pages):** https://poplartoppler.github.io/jackhammerjman/
 
@@ -32,7 +32,7 @@ npm run preview  # Preview dist/ locally
 - `src/core/` — Typed `EventBus`, `GameState`, `MetaProgression` (`localStorage` single heirloom slot), and procedural Web Audio SFX
 - `src/procgen/` — Pure TS `GarageGenerator` (no Phaser imports) and `TileCollapseSystem` (`telegraph → impact` with extensible `canDamagePlayer` dodge hook)
 - `src/systems/` — `InputAdapter` (keyboard + touch parity), `InventorySystem`, and `ShopSystem`
-- `src/entities/` — Procedural top-down `PlayerEntity`, `CarEntity` (incl. 2013 white Mazda CX-5), and `GoblinEntity`
+- `src/entities/` — Procedural top-down `PlayerEntity`, `CarEntity` (incl. 2013 silver Mazda CX-5), and `GoblinEntity`
 - `src/graphics/` — `ProceduralTextures` canvas asset generator (swappable for sprite sheets later)
 - `src/scenes/` — `BootScene` and `GameScene`
 - `src/ui/` — Decoupled HTML/CSS `OverlayManager` (HUD, Inventory, Merchant Shop, Touch Controls, Run Summary / Heirloom selector)

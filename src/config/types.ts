@@ -102,6 +102,7 @@ export interface CollapseEventPayload {
   id: number;
   tx: number;
   ty: number;
+  tiles: GridCoord[];
   telegraphMs: number;
   elapsedMs: number;
   canDamagePlayer: boolean; // Hook for future dodge mechanic

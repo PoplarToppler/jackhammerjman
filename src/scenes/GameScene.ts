@@ -71,6 +71,7 @@ interface NpcEntry {
   x: number;
   y: number;
   rescued?: boolean;
+  visited?: boolean;
   merchant?: MerchantState;
   container: Phaser.GameObjects.Container;
   bobPhase: number;
@@ -247,6 +248,7 @@ export class GameScene extends Phaser.Scene {
     for (const n of this.npcs) n.container.destroy();
     for (const s of this.shards) s.sprite.destroy();
 
+    for (const entry of this.rubble.values()) entry.sprite.destroy();
     this.rubble.clear();
     this.cars = [];
     this.goblins = [];
@@ -321,7 +323,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(5);
     this.worldLayer.add(stairsTag);
 
-    // Cars (including 2013 white Mazda CX-5)
+    // Cars (including 2013 silver Mazda CX-5)
     for (const carSpawn of this.layout.cars) {
       this.cars.push(new CarEntity(this, carSpawn));
     }
@@ -561,7 +563,39 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private findSafeNpcPosition(x: number, y: number): { x: number; y: number } {
+    const baseTx = Math.floor(x / TILE_SIZE);
+    const baseTy = Math.floor(y / TILE_SIZE);
+    const isSafe = (tx: number, ty: number): boolean => {
+      if (tx <= 1 || ty <= 1 || tx >= this.layout.width - 2 || ty >= this.layout.height - 2) return false;
+      if (this.layout.tiles[ty][tx] !== 'floor') return false;
+      if (this.rubble.has(this.rubbleKey(tx, ty))) return false;
+      if (this.collapseSystem.getActive().some((t) => t.tiles.some((cell) => cell.tx === tx && cell.ty === ty))) {
+        return false;
+      }
+      return true;
+    };
+
+    if (isSafe(baseTx, baseTy)) return { x, y };
+
+    for (let radius = 1; radius <= 2; radius += 1) {
+      for (let dy = -radius; dy <= radius; dy += 1) {
+        for (let dx = -radius; dx <= radius; dx += 1) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+          const tx = baseTx + dx;
+          const ty = baseTy + dy;
+          if (!isSafe(tx, ty)) continue;
+          return { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 };
+        }
+      }
+    }
+    return { x, y };
+  }
+
   private spawnNpc(kind: 'person' | 'merchant', x: number, y: number): void {
+    const safePos = this.findSafeNpcPosition(x, y);
+    x = safePos.x;
+    y = safePos.y;
     const c = this.add.container(x, y).setDepth(16);
     const shadow = this.add.ellipse(0, 10, 22, 10, 0x000000, 0.35);
     const bodyColor = kind === 'merchant' ? COLORS.merchantPurple : COLORS.personCyan;
@@ -586,6 +620,7 @@ export class GameScene extends Phaser.Scene {
       x,
       y,
       rescued: false,
+      visited: false,
       merchant: kind === 'merchant' ? createMerchantState(gameState) : undefined,
       container: c,
       bobPhase: Math.random() * Math.PI * 2,
@@ -622,7 +657,7 @@ export class GameScene extends Phaser.Scene {
 
       audioManager.playCarFree(car.data.isCx5);
       this.cameras.main.shake(220, car.data.isCx5 ? 0.008 : 0.005);
-      this.spawnDustBurst(center.x, center.y, car.data.isCx5 ? 0xf8fafc : COLORS.gold, 16);
+      this.spawnDustBurst(center.x, center.y, car.data.isCx5 ? 0xc7ced6 : COLORS.gold, 16);
 
       // Salvage Rig clears a sprint lane in the car's exit direction!
       if (hasSalvage) {
@@ -635,7 +670,7 @@ export class GameScene extends Phaser.Scene {
         gameState.stats.cx5Rescued += 1;
         this.stairsSprite.setTexture('stairs_open');
         this.spawnExtraHeartPickup(center.x, center.y);
-        gameState.pushToast('2013 white Mazda CX-5 FREED! +1 Heart & EXIT UNLOCKED!', 'success');
+        gameState.pushToast('2013 silver Mazda CX-5 FREED! Heart reward & EXIT UNLOCKED!', 'success');
       } else {
         const reward = getCarGoldDrop(gameState.level, hasSalvage);
         const piles = hasSalvage ? 4 : 3;
@@ -917,23 +952,49 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleCollapseImpact(payload: CollapseEventPayload): void {
-    const px = payload.tx * TILE_SIZE + TILE_SIZE / 2;
-    const py = payload.ty * TILE_SIZE + TILE_SIZE / 2;
-
-    if (!this.isTileEligibleForCollapse(payload.tx, payload.ty)) return;
     const hp = 30 + (gameState.level - 1) * 7;
-    this.spawnRubbleTile(payload.tx, payload.ty, hp);
-    this.spawnDustBurst(px, py, COLORS.rubbleLight, 14);
-    audioManager.playCollapseImpact();
+    const pieceTiles = payload.tiles.length > 0 ? payload.tiles : [{ tx: payload.tx, ty: payload.ty }];
+    const dustPerTile = Math.max(3, Math.ceil(14 / pieceTiles.length));
+    let impacted = 0;
+    let nearestDist = Infinity;
+    let hitPlayerX: number | null = null;
+    let hitPlayerY = 0;
 
-    const distToPlayer = Math.hypot(px - this.playerX, py - this.playerY);
-    if (distToPlayer < TILE_SIZE * 10) {
-      this.cameras.main.shake(170, Math.max(0.0025, 0.0085 * (1 - distToPlayer / (TILE_SIZE * 11))));
+    for (const tile of pieceTiles) {
+      if (!this.isTileEligibleForCollapse(tile.tx, tile.ty)) continue;
+      const px = tile.tx * TILE_SIZE + TILE_SIZE / 2;
+      const py = tile.ty * TILE_SIZE + TILE_SIZE / 2;
+      this.spawnRubbleTile(tile.tx, tile.ty, hp);
+      this.spawnDustBurst(px, py, COLORS.rubbleLight, dustPerTile);
+      impacted += 1;
+
+      const distToPlayer = Math.hypot(px - this.playerX, py - this.playerY);
+      if (distToPlayer < nearestDist) nearestDist = distToPlayer;
+
+      // Extensible hook for future dodge mechanic on later levels
+      if (
+        hitPlayerX === null &&
+        payload.canDamagePlayer &&
+        distToPlayer < TILE_SIZE * 0.65 &&
+        this.dashRemainingMs <= 0
+      ) {
+        hitPlayerX = px;
+        hitPlayerY = py;
+      }
     }
 
-    // Extensible hook for future dodge mechanic on later levels
-    if (payload.canDamagePlayer && distToPlayer < TILE_SIZE * 0.65 && this.dashRemainingMs <= 0) {
-      this.hurtPlayer(px, py);
+    if (impacted === 0) return;
+
+    audioManager.playCollapseImpact();
+
+    if (nearestDist < TILE_SIZE * 10) {
+      const baseShake = Math.max(0.0025, 0.0085 * (1 - nearestDist / (TILE_SIZE * 11)));
+      const sizeMult = Math.min(1.6, 1 + (impacted - 1) * 0.06);
+      this.cameras.main.shake(170, Math.min(0.013, baseShake * sizeMult));
+    }
+
+    if (hitPlayerX !== null) {
+      this.hurtPlayer(hitPlayerX, hitPlayerY);
     }
 
     this.refreshAllCarBadges();
@@ -994,28 +1055,170 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private traceTelegraphOutline(
+    tiles: ReadonlyArray<{ tx: number; ty: number }>,
+  ): Array<Array<{ x: number; y: number }>> {
+    const occupied = new Set(tiles.map((t) => `${t.tx},${t.ty}`));
+    const pointKey = (x: number, y: number): string => `${x},${y}`;
+    const outgoing = new Map<string, Array<{ x: number; y: number }>>();
+    const addEdge = (x1: number, y1: number, x2: number, y2: number): void => {
+      const key = pointKey(x1, y1);
+      const list = outgoing.get(key);
+      if (list) list.push({ x: x2, y: y2 });
+      else outgoing.set(key, [{ x: x2, y: y2 }]);
+    };
+
+    for (const tile of tiles) {
+      const x0 = tile.tx * TILE_SIZE;
+      const y0 = tile.ty * TILE_SIZE;
+      const x1 = x0 + TILE_SIZE;
+      const y1 = y0 + TILE_SIZE;
+      if (!occupied.has(`${tile.tx},${tile.ty - 1}`)) addEdge(x0, y0, x1, y0);
+      if (!occupied.has(`${tile.tx + 1},${tile.ty}`)) addEdge(x1, y0, x1, y1);
+      if (!occupied.has(`${tile.tx},${tile.ty + 1}`)) addEdge(x1, y1, x0, y1);
+      if (!occupied.has(`${tile.tx - 1},${tile.ty}`)) addEdge(x0, y1, x0, y0);
+    }
+
+    const loops: Array<Array<{ x: number; y: number }>> = [];
+    while (outgoing.size > 0) {
+      const startKey = outgoing.keys().next().value as string;
+      const [sx, sy] = startKey.split(',').map(Number);
+      const startList = outgoing.get(startKey)!;
+      let current = startList.pop()!;
+      if (startList.length === 0) outgoing.delete(startKey);
+
+      const loop: Array<{ x: number; y: number }> = [{ x: sx, y: sy }];
+      let guard = 0;
+      while (guard < 1000) {
+        guard += 1;
+        loop.push(current);
+        const currentKey = pointKey(current.x, current.y);
+        if (currentKey === startKey) break;
+        const nextList = outgoing.get(currentKey);
+        if (!nextList || nextList.length === 0) break;
+        const next = nextList.pop()!;
+        if (nextList.length === 0) outgoing.delete(currentKey);
+        current = next;
+      }
+      if (loop.length > 2) loops.push(loop);
+    }
+    return loops;
+  }
+
+  private buildRoundedTelegraphLoop(
+    loop: Array<{ x: number; y: number }>,
+    centerX: number,
+    centerY: number,
+    scale: number,
+    cornerRadius: number,
+  ): Array<{ x: number; y: number }> {
+    const points = loop.map((p) => ({
+      x: centerX + (p.x - centerX) * scale,
+      y: centerY + (p.y - centerY) * scale,
+    }));
+    if (
+      points.length > 1 &&
+      Math.abs(points[0].x - points[points.length - 1].x) < 0.01 &&
+      Math.abs(points[0].y - points[points.length - 1].y) < 0.01
+    ) {
+      points.pop();
+    }
+    if (points.length < 3) return points;
+
+    const rounded: Array<{ x: number; y: number }> = [];
+    const steps = 6;
+    for (let i = 0; i < points.length; i += 1) {
+      const prev = points[(i - 1 + points.length) % points.length];
+      const cur = points[i];
+      const next = points[(i + 1) % points.length];
+      const ax = prev.x - cur.x;
+      const ay = prev.y - cur.y;
+      const bx = next.x - cur.x;
+      const by = next.y - cur.y;
+      const aLen = Math.hypot(ax, ay);
+      const bLen = Math.hypot(bx, by);
+      if (aLen < 0.01 || bLen < 0.01) {
+        rounded.push(cur);
+        continue;
+      }
+      const cross = Math.abs(ax * by - ay * bx);
+      if (cross < 0.001 * aLen * bLen) {
+        rounded.push(cur);
+        continue;
+      }
+
+      const r = Math.min(cornerRadius, aLen * 0.45, bLen * 0.45);
+      const p1x = cur.x + (ax / aLen) * r;
+      const p1y = cur.y + (ay / aLen) * r;
+      const p2x = cur.x + (bx / bLen) * r;
+      const p2y = cur.y + (by / bLen) * r;
+      for (let s = 0; s <= steps; s += 1) {
+        const t = s / steps;
+        const mt = 1 - t;
+        rounded.push({
+          x: mt * mt * p1x + 2 * mt * t * cur.x + t * t * p2x,
+          y: mt * mt * p1y + 2 * mt * t * cur.y + t * t * p2y,
+        });
+      }
+    }
+    return rounded;
+  }
+
   private drawTelegraphs(): void {
     this.telegraphGraphics.clear();
+    const g = this.telegraphGraphics;
     const list = this.collapseSystem.getActive();
     for (const t of list) {
       const progress = Math.min(1, t.elapsedMs / t.telegraphMs);
-      const cx = t.tx * TILE_SIZE + TILE_SIZE / 2;
-      const cy = t.ty * TILE_SIZE + TILE_SIZE / 2;
-
-      // Dark falling slab shadow growing with warning
-      this.telegraphGraphics.fillStyle(0x000000, 0.14 + progress * 0.42);
-      this.telegraphGraphics.fillRect(
-        t.tx * TILE_SIZE + 4,
-        t.ty * TILE_SIZE + 4,
-        TILE_SIZE - 8,
-        TILE_SIZE - 8,
-      );
-
-      // Amber/red pulsing warning ring shrinking to impact
       const ringColor = t.canDamagePlayer ? 0xef4444 : 0xf59e0b;
-      this.telegraphGraphics.lineStyle(2.5, ringColor, 0.45 + progress * 0.5);
-      const radius = (TILE_SIZE * 0.65) * (1 - progress * 0.58);
-      this.telegraphGraphics.strokeCircle(cx, cy, Math.max(5, radius));
+      const ringAlpha = 0.45 + progress * 0.5;
+
+      for (const tile of t.tiles) {
+        // Dark falling slab shadow growing with warning
+        g.fillStyle(0x000000, 0.14 + progress * 0.42);
+        g.fillRect(tile.tx * TILE_SIZE + 4, tile.ty * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      }
+
+      if (t.tiles.length === 1) {
+        const tile = t.tiles[0];
+        const cx = tile.tx * TILE_SIZE + TILE_SIZE / 2;
+        const cy = tile.ty * TILE_SIZE + TILE_SIZE / 2;
+        // Amber/red pulsing warning ring shrinking to impact
+        const radius = (TILE_SIZE * 0.65) * (1 - progress * 0.58);
+        g.lineStyle(2.5, ringColor, ringAlpha);
+        g.strokeCircle(cx, cy, Math.max(5, radius));
+        continue;
+      }
+
+      // Multi-tile pieces: one unified pulsing blob outline around the whole slab
+      let minTx = Infinity;
+      let maxTx = -Infinity;
+      let minTy = Infinity;
+      let maxTy = -Infinity;
+      for (const tile of t.tiles) {
+        minTx = Math.min(minTx, tile.tx);
+        maxTx = Math.max(maxTx, tile.tx);
+        minTy = Math.min(minTy, tile.ty);
+        maxTy = Math.max(maxTy, tile.ty);
+      }
+      const centerX = ((minTx + maxTx + 1) * TILE_SIZE) / 2;
+      const centerY = ((minTy + maxTy + 1) * TILE_SIZE) / 2;
+      const scale = 1 - progress * 0.58;
+
+      const cornerRadius = TILE_SIZE * 0.32 * scale;
+      g.lineStyle(2.5, ringColor, ringAlpha);
+      g.lineJoin('round');
+      for (const loop of this.traceTelegraphOutline(t.tiles)) {
+        const rounded = this.buildRoundedTelegraphLoop(loop, centerX, centerY, scale, cornerRadius);
+        if (rounded.length < 3) continue;
+        g.beginPath();
+        for (let i = 0; i < rounded.length; i += 1) {
+          if (i === 0) g.moveTo(rounded[i].x, rounded[i].y);
+          else g.lineTo(rounded[i].x, rounded[i].y);
+        }
+        g.closePath();
+        g.strokePath();
+      }
     }
   }
 
@@ -1029,7 +1232,7 @@ export class GameScene extends Phaser.Scene {
       const cx5 = this.cars.find((c) => c.data.isCx5 && !c.freed);
       if (cx5) {
         const pos = cx5.getCenter();
-        targets.push({ x: pos.x, y: pos.y, color: 0xf8fafc });
+        targets.push({ x: pos.x, y: pos.y, color: 0xc7ced6 });
       }
     } else if (gameState.cx5Freed) {
       targets.push({
@@ -1041,7 +1244,7 @@ export class GameScene extends Phaser.Scene {
 
     if (showFullRadar) {
       for (const npc of this.npcs) {
-        if (npc.kind === 'merchant') {
+        if (npc.kind === 'merchant' && !npc.visited) {
           targets.push({ x: npc.x, y: npc.y, color: COLORS.merchantPurple });
         }
       }
@@ -1293,9 +1496,14 @@ export class GameScene extends Phaser.Scene {
           gameState.addGold(p.value);
           audioManager.playGold();
         } else if (p.kind === 'extra_heart') {
-          gameState.grantExtraHeart();
-          audioManager.playCarFree(true);
-          gameState.pushToast('+1 MAX HEART!', 'success');
+          const heartResult = gameState.grantExtraHeart();
+          if (heartResult === 'max_up') {
+            audioManager.playCarFree(true);
+            gameState.pushToast('+1 MAX HEART!', 'success');
+          } else if (heartResult === 'healed') {
+            audioManager.playCarFree(true);
+            gameState.pushToast('+1 HEART HEALED!', 'success');
+          }
         } else if (p.kind === 'jackhammer' && p.jackhammerId) {
           gameState.addJackhammer(p.jackhammerId, true);
           this.player.setJackhammer(gameState.equippedJackhammerId);
@@ -1375,6 +1583,10 @@ export class GameScene extends Phaser.Scene {
 
     if (input.interactPressed) {
       if (this.nearMerchant) {
+        const visitedNpc = this.npcs.find(
+          (npc) => npc.kind === 'merchant' && npc.merchant === this.nearMerchant,
+        );
+        if (visitedNpc) visitedNpc.visited = true;
         this.activeMerchant = this.nearMerchant;
         eventBus.emit('ui:open-merchant', {
           ...this.nearMerchant,

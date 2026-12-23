@@ -1,9 +1,12 @@
 import {
   COLLAPSE_BASE_INTERVAL_MS,
   COLLAPSE_DAMAGE_ENABLED_FROM_LEVEL,
+  COLLAPSE_MAX_PIECE_TILES,
   COLLAPSE_MAX_PLAYER_DIST_TILES,
   COLLAPSE_MIN_INTERVAL_MS,
   COLLAPSE_MIN_PLAYER_DIST_TILES,
+  COLLAPSE_PIECE_EXTEND_CHANCE,
+  COLLAPSE_PIECE_GROW_CHANCE,
   COLLAPSE_TELEGRAPH_MS,
 } from '../config/constants';
 import type { CollapseEventPayload, GridCoord } from '../config/types';
@@ -69,6 +72,7 @@ export class TileCollapseSystem {
           id: item.id,
           tx: item.tx,
           ty: item.ty,
+          tiles: item.tiles,
           telegraphMs: item.telegraphMs,
           elapsedMs: item.elapsedMs,
           canDamagePlayer: item.canDamagePlayer,
@@ -76,6 +80,54 @@ export class TileCollapseSystem {
         query.onImpact(item);
       }
     }
+  }
+
+  private isTileTelegraphed(tx: number, ty: number): boolean {
+    return this.active.some((a) => a.tiles.some((cell) => cell.tx === tx && cell.ty === ty));
+  }
+
+  private isSafeFromPlayer(tx: number, ty: number, query: CollapseQuery, canDamagePlayer: boolean): boolean {
+    if (canDamagePlayer) return true;
+    const chebDist = Math.max(Math.abs(tx - query.playerTile.tx), Math.abs(ty - query.playerTile.ty));
+    return chebDist >= COLLAPSE_MIN_PLAYER_DIST_TILES;
+  }
+
+  private growPiece(seed: GridCoord, query: CollapseQuery, canDamagePlayer: boolean): GridCoord[] {
+    const tiles: GridCoord[] = [{ ...seed }];
+    const occupied = new Set<string>([`${seed.tx},${seed.ty}`]);
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+
+    if (Math.random() >= COLLAPSE_PIECE_GROW_CHANCE) return tiles;
+
+    while (tiles.length < COLLAPSE_MAX_PIECE_TILES) {
+      const candidates: GridCoord[] = [];
+      for (const tile of tiles) {
+        for (const [dx, dy] of dirs) {
+          const tx = tile.tx + dx;
+          const ty = tile.ty + dy;
+          const key = `${tx},${ty}`;
+          if (occupied.has(key)) continue;
+          if (this.isTileTelegraphed(tx, ty)) continue;
+          if (!this.isSafeFromPlayer(tx, ty, query, canDamagePlayer)) continue;
+          if (!query.isTileEligible(tx, ty)) continue;
+          candidates.push({ tx, ty });
+        }
+      }
+      if (candidates.length === 0) break;
+
+      const next = candidates[Math.floor(Math.random() * candidates.length)];
+      tiles.push(next);
+      occupied.add(`${next.tx},${next.ty}`);
+
+      if (Math.random() >= COLLAPSE_PIECE_EXTEND_CHANCE) break;
+    }
+
+    return tiles;
   }
 
   private tryQueueCollapse(query: CollapseQuery): void {
@@ -92,16 +144,17 @@ export class TileCollapseSystem {
       if (tx <= 1 || ty <= 1 || tx >= query.width - 2 || ty >= query.height - 2) continue;
 
       // Hard safety rule: never drop directly on the player while dodge isn't enabled
-      const chebDist = Math.max(Math.abs(tx - query.playerTile.tx), Math.abs(ty - query.playerTile.ty));
-      if (!canDamagePlayer && chebDist < COLLAPSE_MIN_PLAYER_DIST_TILES) continue;
+      if (!this.isSafeFromPlayer(tx, ty, query, canDamagePlayer)) continue;
 
-      if (this.active.some((a) => a.tx === tx && a.ty === ty)) continue;
+      if (this.isTileTelegraphed(tx, ty)) continue;
       if (!query.isTileEligible(tx, ty)) continue;
 
+      const tiles = this.growPiece({ tx, ty }, query, canDamagePlayer);
       const payload: ActiveTelegraph = {
         id: this.nextId++,
         tx,
         ty,
+        tiles,
         telegraphMs: COLLAPSE_TELEGRAPH_MS,
         elapsedMs: 0,
         canDamagePlayer,
