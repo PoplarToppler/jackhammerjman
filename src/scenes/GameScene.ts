@@ -1055,30 +1055,169 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private traceTelegraphOutline(
+    tiles: ReadonlyArray<{ tx: number; ty: number }>,
+  ): Array<Array<{ x: number; y: number }>> {
+    const occupied = new Set(tiles.map((t) => `${t.tx},${t.ty}`));
+    const pointKey = (x: number, y: number): string => `${x},${y}`;
+    const outgoing = new Map<string, Array<{ x: number; y: number }>>();
+    const addEdge = (x1: number, y1: number, x2: number, y2: number): void => {
+      const key = pointKey(x1, y1);
+      const list = outgoing.get(key);
+      if (list) list.push({ x: x2, y: y2 });
+      else outgoing.set(key, [{ x: x2, y: y2 }]);
+    };
+
+    for (const tile of tiles) {
+      const x0 = tile.tx * TILE_SIZE;
+      const y0 = tile.ty * TILE_SIZE;
+      const x1 = x0 + TILE_SIZE;
+      const y1 = y0 + TILE_SIZE;
+      if (!occupied.has(`${tile.tx},${tile.ty - 1}`)) addEdge(x0, y0, x1, y0);
+      if (!occupied.has(`${tile.tx + 1},${tile.ty}`)) addEdge(x1, y0, x1, y1);
+      if (!occupied.has(`${tile.tx},${tile.ty + 1}`)) addEdge(x1, y1, x0, y1);
+      if (!occupied.has(`${tile.tx - 1},${tile.ty}`)) addEdge(x0, y1, x0, y0);
+    }
+
+    const loops: Array<Array<{ x: number; y: number }>> = [];
+    while (outgoing.size > 0) {
+      const startKey = outgoing.keys().next().value as string;
+      const [sx, sy] = startKey.split(',').map(Number);
+      const startList = outgoing.get(startKey)!;
+      let current = startList.pop()!;
+      if (startList.length === 0) outgoing.delete(startKey);
+
+      const loop: Array<{ x: number; y: number }> = [{ x: sx, y: sy }];
+      let guard = 0;
+      while (guard < 1000) {
+        guard += 1;
+        loop.push(current);
+        const currentKey = pointKey(current.x, current.y);
+        if (currentKey === startKey) break;
+        const nextList = outgoing.get(currentKey);
+        if (!nextList || nextList.length === 0) break;
+        const next = nextList.pop()!;
+        if (nextList.length === 0) outgoing.delete(currentKey);
+        current = next;
+      }
+      if (loop.length > 2) loops.push(loop);
+    }
+    return loops;
+  }
+
+  private buildRoundedTelegraphLoop(
+    loop: Array<{ x: number; y: number }>,
+    centerX: number,
+    centerY: number,
+    scale: number,
+    cornerRadius: number,
+  ): Array<{ x: number; y: number }> {
+    const points = loop.map((p) => ({
+      x: centerX + (p.x - centerX) * scale,
+      y: centerY + (p.y - centerY) * scale,
+    }));
+    if (
+      points.length > 1 &&
+      Math.abs(points[0].x - points[points.length - 1].x) < 0.01 &&
+      Math.abs(points[0].y - points[points.length - 1].y) < 0.01
+    ) {
+      points.pop();
+    }
+    if (points.length < 3) return points;
+
+    const rounded: Array<{ x: number; y: number }> = [];
+    const steps = 6;
+    for (let i = 0; i < points.length; i += 1) {
+      const prev = points[(i - 1 + points.length) % points.length];
+      const cur = points[i];
+      const next = points[(i + 1) % points.length];
+      const ax = prev.x - cur.x;
+      const ay = prev.y - cur.y;
+      const bx = next.x - cur.x;
+      const by = next.y - cur.y;
+      const aLen = Math.hypot(ax, ay);
+      const bLen = Math.hypot(bx, by);
+      if (aLen < 0.01 || bLen < 0.01) {
+        rounded.push(cur);
+        continue;
+      }
+      const cross = Math.abs(ax * by - ay * bx);
+      if (cross < 0.001 * aLen * bLen) {
+        rounded.push(cur);
+        continue;
+      }
+
+      const r = Math.min(cornerRadius, aLen * 0.45, bLen * 0.45);
+      const p1x = cur.x + (ax / aLen) * r;
+      const p1y = cur.y + (ay / aLen) * r;
+      const p2x = cur.x + (bx / bLen) * r;
+      const p2y = cur.y + (by / bLen) * r;
+      for (let s = 0; s <= steps; s += 1) {
+        const t = s / steps;
+        const mt = 1 - t;
+        rounded.push({
+          x: mt * mt * p1x + 2 * mt * t * cur.x + t * t * p2x,
+          y: mt * mt * p1y + 2 * mt * t * cur.y + t * t * p2y,
+        });
+      }
+    }
+    return rounded;
+  }
+
   private drawTelegraphs(): void {
     this.telegraphGraphics.clear();
+    const g = this.telegraphGraphics;
     const list = this.collapseSystem.getActive();
     for (const t of list) {
       const progress = Math.min(1, t.elapsedMs / t.telegraphMs);
       const ringColor = t.canDamagePlayer ? 0xef4444 : 0xf59e0b;
-      const radius = (TILE_SIZE * 0.65) * (1 - progress * 0.58);
+      const ringAlpha = 0.45 + progress * 0.5;
 
       for (const tile of t.tiles) {
+        // Dark falling slab shadow growing with warning
+        g.fillStyle(0x000000, 0.14 + progress * 0.42);
+        g.fillRect(tile.tx * TILE_SIZE + 4, tile.ty * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      }
+
+      if (t.tiles.length === 1) {
+        const tile = t.tiles[0];
         const cx = tile.tx * TILE_SIZE + TILE_SIZE / 2;
         const cy = tile.ty * TILE_SIZE + TILE_SIZE / 2;
-
-        // Dark falling slab shadow growing with warning
-        this.telegraphGraphics.fillStyle(0x000000, 0.14 + progress * 0.42);
-        this.telegraphGraphics.fillRect(
-          tile.tx * TILE_SIZE + 4,
-          tile.ty * TILE_SIZE + 4,
-          TILE_SIZE - 8,
-          TILE_SIZE - 8,
-        );
-
         // Amber/red pulsing warning ring shrinking to impact
-        this.telegraphGraphics.lineStyle(2.5, ringColor, 0.45 + progress * 0.5);
-        this.telegraphGraphics.strokeCircle(cx, cy, Math.max(5, radius));
+        const radius = (TILE_SIZE * 0.65) * (1 - progress * 0.58);
+        g.lineStyle(2.5, ringColor, ringAlpha);
+        g.strokeCircle(cx, cy, Math.max(5, radius));
+        continue;
+      }
+
+      // Multi-tile pieces: one unified pulsing blob outline around the whole slab
+      let minTx = Infinity;
+      let maxTx = -Infinity;
+      let minTy = Infinity;
+      let maxTy = -Infinity;
+      for (const tile of t.tiles) {
+        minTx = Math.min(minTx, tile.tx);
+        maxTx = Math.max(maxTx, tile.tx);
+        minTy = Math.min(minTy, tile.ty);
+        maxTy = Math.max(maxTy, tile.ty);
+      }
+      const centerX = ((minTx + maxTx + 1) * TILE_SIZE) / 2;
+      const centerY = ((minTy + maxTy + 1) * TILE_SIZE) / 2;
+      const scale = 1 - progress * 0.58;
+
+      const cornerRadius = TILE_SIZE * 0.32 * scale;
+      g.lineStyle(2.5, ringColor, ringAlpha);
+      g.lineJoin('round');
+      for (const loop of this.traceTelegraphOutline(t.tiles)) {
+        const rounded = this.buildRoundedTelegraphLoop(loop, centerX, centerY, scale, cornerRadius);
+        if (rounded.length < 3) continue;
+        g.beginPath();
+        for (let i = 0; i < rounded.length; i += 1) {
+          if (i === 0) g.moveTo(rounded[i].x, rounded[i].y);
+          else g.lineTo(rounded[i].x, rounded[i].y);
+        }
+        g.closePath();
+        g.strokePath();
       }
     }
   }
