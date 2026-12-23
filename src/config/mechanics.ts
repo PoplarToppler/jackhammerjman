@@ -15,7 +15,7 @@ export const MECHANICS: Record<MechanicId, MechanicSpec> = {
     id: 'structural_sense',
     name: 'Structural Sense',
     shortName: 'Radar',
-    description: 'Directional arrows pointing toward the 2013 white Mazda CX-5 and unearthed merchants.',
+    description: 'Directional arrows pointing toward the 2013 silver Mazda CX-5 and unearthed merchants.',
     accentColor: 0x38bdf8,
     hexColor: '#38bdf8',
     shopPrice: 55,

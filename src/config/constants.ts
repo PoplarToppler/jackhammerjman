@@ -58,7 +58,7 @@ export const COLORS = {
   rubbleMid: 0x767f89,
   rubbleLight: 0x9aa3ad,
   rubbleRebar: 0xb4532a,
-  cx5White: 0xf4f6f9,
+  cx5Silver: 0xc7ced6,
   cx5Glass: 0x2c3f52,
   stairsGreen: 0x22c55e,
   stairsLocked: 0x64748b,

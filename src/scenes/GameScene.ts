@@ -321,7 +321,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(5);
     this.worldLayer.add(stairsTag);
 
-    // Cars (including 2013 white Mazda CX-5)
+    // Cars (including 2013 silver Mazda CX-5)
     for (const carSpawn of this.layout.cars) {
       this.cars.push(new CarEntity(this, carSpawn));
     }
@@ -622,7 +622,7 @@ export class GameScene extends Phaser.Scene {
 
       audioManager.playCarFree(car.data.isCx5);
       this.cameras.main.shake(220, car.data.isCx5 ? 0.008 : 0.005);
-      this.spawnDustBurst(center.x, center.y, car.data.isCx5 ? 0xf8fafc : COLORS.gold, 16);
+      this.spawnDustBurst(center.x, center.y, car.data.isCx5 ? 0xc7ced6 : COLORS.gold, 16);
 
       // Salvage Rig clears a sprint lane in the car's exit direction!
       if (hasSalvage) {
@@ -635,7 +635,7 @@ export class GameScene extends Phaser.Scene {
         gameState.stats.cx5Rescued += 1;
         this.stairsSprite.setTexture('stairs_open');
         this.spawnExtraHeartPickup(center.x, center.y);
-        gameState.pushToast('2013 white Mazda CX-5 FREED! +1 Heart & EXIT UNLOCKED!', 'success');
+        gameState.pushToast('2013 silver Mazda CX-5 FREED! +1 Heart & EXIT UNLOCKED!', 'success');
       } else {
         const reward = getCarGoldDrop(gameState.level, hasSalvage);
         const piles = hasSalvage ? 4 : 3;
@@ -1029,7 +1029,7 @@ export class GameScene extends Phaser.Scene {
       const cx5 = this.cars.find((c) => c.data.isCx5 && !c.freed);
       if (cx5) {
         const pos = cx5.getCenter();
-        targets.push({ x: pos.x, y: pos.y, color: 0xf8fafc });
+        targets.push({ x: pos.x, y: pos.y, color: 0xc7ced6 });
       }
     } else if (gameState.cx5Freed) {
       targets.push({

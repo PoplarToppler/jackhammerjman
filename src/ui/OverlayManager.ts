@@ -349,7 +349,7 @@ export class OverlayManager {
       <div class="hazard-bar"></div>
       <p class="modal-sub">
         The parking garage is collapsing floor by floor. Break fallen concrete, fend off Garage Goblins for gold,
-        unearth trapped people &amp; merchants, rescue the <strong>2013 white Mazda CX-5</strong> for an extra heart,
+        unearth trapped people &amp; merchants, rescue the <strong>2013 silver Mazda CX-5</strong> for an extra heart,
         and reach the stairs down.
       </p>
       <div class="controls-grid">
@@ -566,7 +566,7 @@ export class OverlayManager {
     card.innerHTML = `
       <h2 class="modal-title" style="color:#86efac;">DECK B${s.level} CLEARED!</h2>
       <div class="hazard-bar"></div>
-      <p class="modal-sub">The 2013 white Mazda CX-5 is safe. Ready to descend deeper into the collapsing garage?</p>
+      <p class="modal-sub">The 2013 silver Mazda CX-5 is safe. Ready to descend deeper into the collapsing garage?</p>
       <div class="stats-row">
         <div class="stat-box"><div class="stat-val">${s.carsFreedThisLevel}</div><div class="stat-lbl">Cars Freed</div></div>
         <div class="stat-box"><div class="stat-val">${s.stats.peopleRescued}</div><div class="stat-lbl">Rescued</div></div>

@@ -22,7 +22,7 @@ export class CarEntity {
 
     this.container = scene.add.container(x + w / 2, y + h / 2).setDepth(12);
 
-    // Hero beacon ring around the 2013 white Mazda CX-5
+    // Hero beacon ring around the 2013 silver Mazda CX-5
     if (data.isCx5) {
       this.beacon = scene.add.circle(0, 0, Math.max(w, h) * 0.58, 0x38bdf8, 0.14);
       this.beacon.setStrokeStyle(3, 0x38bdf8, 0.85);

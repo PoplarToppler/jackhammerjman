@@ -204,8 +204,8 @@ export function generateGarageLayout(level: number, rng: () => number = Math.ran
         heightTiles: h,
         orientation,
         isCx5,
-        color: isCx5 ? COLORS.cx5White : paletteEntry.color,
-        name: isCx5 ? '2013 white Mazda CX-5' : paletteEntry.name,
+        color: isCx5 ? COLORS.cx5Silver : paletteEntry.color,
+        name: isCx5 ? '2013 silver Mazda CX-5' : paletteEntry.name,
         perimeter,
         exitDirX,
         exitDirY,
@@ -217,7 +217,7 @@ export function generateGarageLayout(level: number, rng: () => number = Math.ran
     return false;
   };
 
-  // Guarantee the 2013 white Mazda CX-5 on every level
+  // Guarantee the 2013 silver Mazda CX-5 on every level
   tryPlaceCar(true, 0);
   // Fallback in the unlikely event random placement failed
   if (!cars.some((c) => c.isCx5)) {
@@ -238,8 +238,8 @@ export function generateGarageLayout(level: number, rng: () => number = Math.ran
       heightTiles: 2,
       orientation: 'horizontal',
       isCx5: true,
-      color: COLORS.cx5White,
-      name: '2013 white Mazda CX-5',
+      color: COLORS.cx5Silver,
+      name: '2013 silver Mazda CX-5',
       perimeter: getCarPerimeter(tx, ty, 3, 2, tiles, width, height),
       exitDirX: 1,
       exitDirY: 0,
