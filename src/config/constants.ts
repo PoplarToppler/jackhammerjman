@@ -14,6 +14,7 @@ export const PILLAR_OFFSET = 4;
 
 // Player baseline
 export const PLAYER_START_HEARTS = 5;
+export const PLAYER_MAX_HEARTS = 20;
 export const PLAYER_BASE_SPEED = 215; // px/sec
 export const PLAYER_RADIUS = 14;
 export const PLAYER_INVULN_MS = 950;

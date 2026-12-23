@@ -134,11 +134,19 @@ body {
   transform: scale(0.95);
 }
 
+.hud-pill.hearts {
+  max-width: min(360px, 46vw);
+}
+
 .hearts-row {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
   font-size: 14px;
+  line-height: 1.2;
   letter-spacing: 0;
 }
 

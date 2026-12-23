@@ -144,7 +144,7 @@ export class OverlayManager {
     left.className = 'hud-group';
 
     const heartsPill = document.createElement('div');
-    heartsPill.className = 'hud-pill';
+    heartsPill.className = 'hud-pill hearts';
     const heartsRow = document.createElement('span');
     heartsRow.className = 'hearts-row';
     for (let i = 0; i < s.maxHearts; i += 1) {

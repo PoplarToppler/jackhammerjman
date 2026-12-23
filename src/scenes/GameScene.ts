@@ -666,7 +666,7 @@ export class GameScene extends Phaser.Scene {
         gameState.stats.cx5Rescued += 1;
         this.stairsSprite.setTexture('stairs_open');
         this.spawnExtraHeartPickup(center.x, center.y);
-        gameState.pushToast('2013 silver Mazda CX-5 FREED! +1 Heart & EXIT UNLOCKED!', 'success');
+        gameState.pushToast('2013 silver Mazda CX-5 FREED! Heart reward & EXIT UNLOCKED!', 'success');
       } else {
         const reward = getCarGoldDrop(gameState.level, hasSalvage);
         const piles = hasSalvage ? 4 : 3;
@@ -1324,9 +1324,14 @@ export class GameScene extends Phaser.Scene {
           gameState.addGold(p.value);
           audioManager.playGold();
         } else if (p.kind === 'extra_heart') {
-          gameState.grantExtraHeart();
-          audioManager.playCarFree(true);
-          gameState.pushToast('+1 MAX HEART!', 'success');
+          const heartResult = gameState.grantExtraHeart();
+          if (heartResult === 'max_up') {
+            audioManager.playCarFree(true);
+            gameState.pushToast('+1 MAX HEART!', 'success');
+          } else if (heartResult === 'healed') {
+            audioManager.playCarFree(true);
+            gameState.pushToast('+1 HEART HEALED!', 'success');
+          }
         } else if (p.kind === 'jackhammer' && p.jackhammerId) {
           gameState.addJackhammer(p.jackhammerId, true);
           this.player.setJackhammer(gameState.equippedJackhammerId);
