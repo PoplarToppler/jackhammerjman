@@ -569,7 +569,9 @@ export class GameScene extends Phaser.Scene {
       if (tx <= 1 || ty <= 1 || tx >= this.layout.width - 2 || ty >= this.layout.height - 2) return false;
       if (this.layout.tiles[ty][tx] !== 'floor') return false;
       if (this.rubble.has(this.rubbleKey(tx, ty))) return false;
-      if (this.collapseSystem.getActive().some((t) => t.tx === tx && t.ty === ty)) return false;
+      if (this.collapseSystem.getActive().some((t) => t.tiles.some((cell) => cell.tx === tx && cell.ty === ty))) {
+        return false;
+      }
       return true;
     };
 
@@ -948,23 +950,49 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleCollapseImpact(payload: CollapseEventPayload): void {
-    const px = payload.tx * TILE_SIZE + TILE_SIZE / 2;
-    const py = payload.ty * TILE_SIZE + TILE_SIZE / 2;
-
-    if (!this.isTileEligibleForCollapse(payload.tx, payload.ty)) return;
     const hp = 30 + (gameState.level - 1) * 7;
-    this.spawnRubbleTile(payload.tx, payload.ty, hp);
-    this.spawnDustBurst(px, py, COLORS.rubbleLight, 14);
-    audioManager.playCollapseImpact();
+    const pieceTiles = payload.tiles.length > 0 ? payload.tiles : [{ tx: payload.tx, ty: payload.ty }];
+    const dustPerTile = Math.max(3, Math.ceil(14 / pieceTiles.length));
+    let impacted = 0;
+    let nearestDist = Infinity;
+    let hitPlayerX: number | null = null;
+    let hitPlayerY = 0;
 
-    const distToPlayer = Math.hypot(px - this.playerX, py - this.playerY);
-    if (distToPlayer < TILE_SIZE * 10) {
-      this.cameras.main.shake(170, Math.max(0.0025, 0.0085 * (1 - distToPlayer / (TILE_SIZE * 11))));
+    for (const tile of pieceTiles) {
+      if (!this.isTileEligibleForCollapse(tile.tx, tile.ty)) continue;
+      const px = tile.tx * TILE_SIZE + TILE_SIZE / 2;
+      const py = tile.ty * TILE_SIZE + TILE_SIZE / 2;
+      this.spawnRubbleTile(tile.tx, tile.ty, hp);
+      this.spawnDustBurst(px, py, COLORS.rubbleLight, dustPerTile);
+      impacted += 1;
+
+      const distToPlayer = Math.hypot(px - this.playerX, py - this.playerY);
+      if (distToPlayer < nearestDist) nearestDist = distToPlayer;
+
+      // Extensible hook for future dodge mechanic on later levels
+      if (
+        hitPlayerX === null &&
+        payload.canDamagePlayer &&
+        distToPlayer < TILE_SIZE * 0.65 &&
+        this.dashRemainingMs <= 0
+      ) {
+        hitPlayerX = px;
+        hitPlayerY = py;
+      }
     }
 
-    // Extensible hook for future dodge mechanic on later levels
-    if (payload.canDamagePlayer && distToPlayer < TILE_SIZE * 0.65 && this.dashRemainingMs <= 0) {
-      this.hurtPlayer(px, py);
+    if (impacted === 0) return;
+
+    audioManager.playCollapseImpact();
+
+    if (nearestDist < TILE_SIZE * 10) {
+      const baseShake = Math.max(0.0025, 0.0085 * (1 - nearestDist / (TILE_SIZE * 11)));
+      const sizeMult = Math.min(1.6, 1 + (impacted - 1) * 0.06);
+      this.cameras.main.shake(170, Math.min(0.013, baseShake * sizeMult));
+    }
+
+    if (hitPlayerX !== null) {
+      this.hurtPlayer(hitPlayerX, hitPlayerY);
     }
 
     this.refreshAllCarBadges();
@@ -1030,23 +1058,26 @@ export class GameScene extends Phaser.Scene {
     const list = this.collapseSystem.getActive();
     for (const t of list) {
       const progress = Math.min(1, t.elapsedMs / t.telegraphMs);
-      const cx = t.tx * TILE_SIZE + TILE_SIZE / 2;
-      const cy = t.ty * TILE_SIZE + TILE_SIZE / 2;
-
-      // Dark falling slab shadow growing with warning
-      this.telegraphGraphics.fillStyle(0x000000, 0.14 + progress * 0.42);
-      this.telegraphGraphics.fillRect(
-        t.tx * TILE_SIZE + 4,
-        t.ty * TILE_SIZE + 4,
-        TILE_SIZE - 8,
-        TILE_SIZE - 8,
-      );
-
-      // Amber/red pulsing warning ring shrinking to impact
       const ringColor = t.canDamagePlayer ? 0xef4444 : 0xf59e0b;
-      this.telegraphGraphics.lineStyle(2.5, ringColor, 0.45 + progress * 0.5);
       const radius = (TILE_SIZE * 0.65) * (1 - progress * 0.58);
-      this.telegraphGraphics.strokeCircle(cx, cy, Math.max(5, radius));
+
+      for (const tile of t.tiles) {
+        const cx = tile.tx * TILE_SIZE + TILE_SIZE / 2;
+        const cy = tile.ty * TILE_SIZE + TILE_SIZE / 2;
+
+        // Dark falling slab shadow growing with warning
+        this.telegraphGraphics.fillStyle(0x000000, 0.14 + progress * 0.42);
+        this.telegraphGraphics.fillRect(
+          tile.tx * TILE_SIZE + 4,
+          tile.ty * TILE_SIZE + 4,
+          TILE_SIZE - 8,
+          TILE_SIZE - 8,
+        );
+
+        // Amber/red pulsing warning ring shrinking to impact
+        this.telegraphGraphics.lineStyle(2.5, ringColor, 0.45 + progress * 0.5);
+        this.telegraphGraphics.strokeCircle(cx, cy, Math.max(5, radius));
+      }
     }
   }
 
