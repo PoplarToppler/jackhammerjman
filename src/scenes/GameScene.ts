@@ -247,6 +247,7 @@ export class GameScene extends Phaser.Scene {
     for (const n of this.npcs) n.container.destroy();
     for (const s of this.shards) s.sprite.destroy();
 
+    for (const entry of this.rubble.values()) entry.sprite.destroy();
     this.rubble.clear();
     this.cars = [];
     this.goblins = [];
@@ -561,7 +562,37 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private findSafeNpcPosition(x: number, y: number): { x: number; y: number } {
+    const baseTx = Math.floor(x / TILE_SIZE);
+    const baseTy = Math.floor(y / TILE_SIZE);
+    const isSafe = (tx: number, ty: number): boolean => {
+      if (tx <= 1 || ty <= 1 || tx >= this.layout.width - 2 || ty >= this.layout.height - 2) return false;
+      if (this.layout.tiles[ty][tx] !== 'floor') return false;
+      if (this.rubble.has(this.rubbleKey(tx, ty))) return false;
+      if (this.collapseSystem.getActive().some((t) => t.tx === tx && t.ty === ty)) return false;
+      return true;
+    };
+
+    if (isSafe(baseTx, baseTy)) return { x, y };
+
+    for (let radius = 1; radius <= 2; radius += 1) {
+      for (let dy = -radius; dy <= radius; dy += 1) {
+        for (let dx = -radius; dx <= radius; dx += 1) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+          const tx = baseTx + dx;
+          const ty = baseTy + dy;
+          if (!isSafe(tx, ty)) continue;
+          return { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 };
+        }
+      }
+    }
+    return { x, y };
+  }
+
   private spawnNpc(kind: 'person' | 'merchant', x: number, y: number): void {
+    const safePos = this.findSafeNpcPosition(x, y);
+    x = safePos.x;
+    y = safePos.y;
     const c = this.add.container(x, y).setDepth(16);
     const shadow = this.add.ellipse(0, 10, 22, 10, 0x000000, 0.35);
     const bodyColor = kind === 'merchant' ? COLORS.merchantPurple : COLORS.personCyan;
